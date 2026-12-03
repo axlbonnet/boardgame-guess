@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Board Game Guessing Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .image-container {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            margin: 0 auto;
+        }
+        .game-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 1rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        .blurred {
+            filter: blur(8px);
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-white min-h-screen flex flex-col items-center justify-center p-4 font-sans">
+
+    <div class="max-w-md w-full text-center space-y-6">
+        <h1 class="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500">
+            BoardGame Guess!
+        </h1>
+        
+        <div class="flex flex-wrap justify-center gap-4 mb-2">
+            <label class="flex items-center space-x-2 cursor-pointer text-slate-300 hover:text-white transition-colors">
+                <input type="checkbox" id="blur-mode" checked class="w-4 h-4 rounded border-slate-700 bg-slate-800 text-blue-600 focus:ring-blue-500">
+                <span class="text-sm">Blurred Mode</span>
+            </label>
+            <label class="flex items-center space-x-2 cursor-pointer text-slate-300 hover:text-white transition-colors">
+                <input type="checkbox" id="title-mode" class="w-4 h-4 rounded border-slate-700 bg-slate-800 text-blue-600 focus:ring-blue-500">
+                <span class="text-sm">Show Titles</span>
+            </label>
+        </div>
+
+        <p class="text-slate-400">Can you identify the board game without the title?</p>
+
+        <div id="game-container" class="space-y-6 cursor-pointer" onclick="handleGameClick()">
+            <div class="image-container">
+                <img id="game-image" src="" alt="Guess the game" class="game-img">
+            </div>
+
+            <div id="input-area" class="space-y-3">
+                <div id="answer-display" class="w-full px-4 py-3 rounded-lg bg-slate-800 border border-slate-700 text-white text-center text-lg font-medium transition-all">
+                    Click or tap to reveal answer...
+                </div>
+            </div>
+
+            <div id="feedback" class="text-xl font-bold h-8 transition-all opacity-0"></div>
+            
+            <div class="flex justify-between items-center text-sm text-slate-500 px-2">
+                <span>Score: <span id="score" class="text-white font-bold">0</span></span>
+                <span>Game: <span id="game-count" class="text-white font-bold">1</span>/250</span>
+            </div>
+        </div>
+
+        <button id="next-btn" 
+            class="hidden w-full py-3 rounded-lg bg-green-600 hover:bg-green-500 font-bold text-lg transition-colors">
+            Next Game →
+        </button>
+    </div>
+
+    <script>
+        // We will generate the game list from the files we have.
+        // Since JS can't list files in a directory directly for security, 
+        // we'll use a predefined list or fetch from a generated JSON.
+        let games = [];
+        let currentGameState = {
+            index: 0,
+            score: 0,
+            game: null
+        };
+
+        async function initGame() {
+            try {
+                const response = await fetch('games_list.json');
+                games = await response.json();
+                shuffleArray(games);
+                loadGame();
+            } catch (e) {
+                console.error("Failed to load games list", e);
+                document.getElementById('game-container').innerHTML = "<p class='text-red-400'>Error loading game list. Please ensure games_list.json exists.</p>";
+            }
+        }
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        function loadGame() {
+            if (currentGameState.index >= games.length) {
+                showFinalScore();
+                return;
+            }
+
+            currentGameState.game = games[currentGameState.index];
+            
+            // Reset UI first so updateBlurState knows the answer is NOT revealed
+            document.getElementById('next-btn').classList.add('hidden');
+            document.getElementById('answer-display').innerText = 'Click or tap to reveal answer...';
+            document.getElementById('answer-display').classList.remove('bg-blue-900', 'border-blue-500');
+            document.getElementById('answer-display').classList.add('bg-slate-800', 'border-slate-700');
+            document.getElementById('feedback').classList.add('opacity-0');
+            document.getElementById('game-count').innerText = currentGameState.index + 1;
+
+            // Update Image Path based on Title Mode
+            const imgElement = document.getElementById('game-image');
+            const folder = document.getElementById('title-mode').checked ? 'boardgame_images' : 'boardgame_images_no_text';
+            imgElement.src = `${folder}/${currentGameState.game.img}`;
+            
+            // Handle Blur Mode
+            updateBlurState();
+        }
+
+        function updateBlurState() {
+            const imgElement = document.getElementById('game-image');
+            const isBlurredMode = document.getElementById('blur-mode').checked;
+            const isAnswerRevealed = !document.getElementById('next-btn').classList.contains('hidden');
+
+            if (isBlurredMode && !isAnswerRevealed) {
+                imgElement.classList.add('blurred');
+            } else {
+                imgElement.classList.remove('blurred');
+            }
+        }
+
+        function handleGameClick() {
+            if (document.getElementById('next-btn').classList.contains('hidden')) {
+                revealAnswer();
+            }
+        }
+
+        function revealAnswer() {
+            const display = document.getElementById('answer-display');
+            display.innerText = currentGameState.game.name;
+            display.classList.remove('bg-slate-800', 'border-slate-700');
+            display.classList.add('bg-blue-900', 'border-blue-500');
+            
+            document.getElementById('next-btn').classList.remove('hidden');
+            updateBlurState();
+        }
+
+        function showFinalScore() {
+            document.getElementById('game-container').innerHTML = `
+                <div class="py-10 space-y-6">
+                    <h2 class="text-3xl font-bold">Game Over!</h2>
+                    <p class="text-5xl font-black text-blue-400">${currentGameState.score} / ${games.length}</p>
+                    <p class="text-slate-400">You're a board game expert!</p>
+                    <button onclick="location.reload()" class="w-full py-3 rounded-lg bg-blue-600 hover:bg-blue-500 font-bold transition-colors">Play Again</button>
+                </div>
+            `;
+        }
+
+        document.getElementById('next-btn').addEventListener('click', () => {
+            currentGameState.index++;
+            loadGame();
+        });
+
+        document.getElementById('blur-mode').addEventListener('change', updateBlurState);
+        document.getElementById('title-mode').addEventListener('change', () => {
+            // Update current image immediately when mode changes
+            const imgElement = document.getElementById('game-image');
+            const folder = document.getElementById('title-mode').checked ? 'boardgame_images' : 'boardgame_images_no_text';
+            imgElement.src = `${folder}/${currentGameState.game.img}`;
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (document.getElementById('next-btn').classList.contains('hidden')) {
+                revealAnswer();
+            } else if (e.key === 'Enter' || e.key === ' ') {
+                currentGameState.index++;
+                loadGame();
+            }
+        });
+
+        initGame();
+    </script>
+</body>
+</html>
