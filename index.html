@@ -32,6 +32,22 @@
             width: 620px;
             margin: 0 auto;
         }
+        .answer-controls {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 1rem;
+            width: 100%;
+            max-width: 448px;
+            margin: 0 auto;
+            visibility: hidden;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+        .answer-controls.visible {
+            visibility: visible;
+            opacity: 1;
+        }
     </style>
 </head>
 <body class="bg-slate-900 text-white min-h-screen flex flex-col items-center justify-center p-4 font-sans">
@@ -51,8 +67,13 @@
                 <span class="text-sm">Show Titles</span>
             </label>
             <label class="flex items-center space-x-2 cursor-pointer text-slate-300 hover:text-white transition-colors">
-                <input type="checkbox" id="quarter-mode" class="w-4 h-4 rounded border-slate-700 bg-slate-800 text-blue-600 focus:ring-blue-500">
-                <span class="text-sm">Quarter View</span>
+                <select id="quarter-mode" class="w-32 px-1 rounded border-slate-700 bg-slate-800 text-blue-400 text-sm focus:ring-blue-500">
+                    <option value="off">No Crop</option>
+                    <option value="single" selected>1 Quarter</option>
+                    <option value="top">Top Half</option>
+                    <option value="bottom">Bottom Half</option>
+                </select>
+                <span class="text-sm">View Mode</span>
             </label>
         </div>
 
@@ -83,13 +104,20 @@
             
             <div class="flex justify-between items-center text-sm text-slate-500 px-2">
                 <span>Game: <span id="game-count" class="text-white font-bold">1</span>/250</span>
+                <span>Score: <span id="score-count" class="text-green-400 font-bold">0</span></span>
             </div>
         </div>
 
-        <button id="next-btn" 
-            class="invisible w-full py-3 rounded-lg bg-green-600 hover:bg-green-500 font-bold text-lg transition-colors">
-            Next Game →
-        </button>
+            <div id="answer-controls" class="answer-controls">
+                <button id="wrong-btn" 
+                    class="flex-1 py-3 rounded-lg bg-red-600 hover:bg-red-500 font-bold text-lg transition-colors">
+                    Wrong ✗ (Enter)
+                </button>
+                <button id="right-btn" 
+                    class="flex-1 py-3 rounded-lg bg-green-600 hover:bg-green-500 font-bold text-lg transition-colors">
+                    Right ✓ (Space)
+                </button>
+            </div>
     </div>
 
     <script>
@@ -97,9 +125,11 @@
         // Since JS can't list files in a directory directly for security, 
         // we'll use a predefined list or fetch from a generated JSON.
         let games = [];
+        let wrongGames = [];
         let currentGameState = {
             index: 0,
-            game: null
+            game: null,
+            score: 0
         };
 
         async function initGame() {
@@ -135,13 +165,19 @@
             currentGameState.game = games[currentGameState.index];
             
             // Reset UI first
-            document.getElementById('next-btn').classList.add('invisible');
+            document.getElementById('answer-controls').classList.remove('visible');
             document.getElementById('answer-container').classList.add('hidden');
             document.getElementById('answer-display').innerText = 'Click or tap to reveal answer...';
             document.getElementById('answer-display').classList.remove('bg-blue-900', 'border-blue-500');
             document.getElementById('answer-display').classList.add('bg-slate-800', 'border-slate-700');
             document.getElementById('feedback').classList.add('opacity-0');
-            document.getElementById('game-count').innerText = currentGameState.index + 1;
+            
+            // Update Game count and total length dynamically
+            const gameCountElement = document.getElementById('game-count');
+            gameCountElement.innerText = currentGameState.index + 1;
+            gameCountElement.parentElement.innerHTML = `Game: <span id="game-count" class="text-white font-bold">${currentGameState.index + 1}</span>/${games.length}`;
+            
+            document.getElementById('score-count').innerText = currentGameState.score;
 
             // Update Image Path based on Title Mode
             const imgElement = document.getElementById('game-image');
@@ -154,16 +190,22 @@
 
         function updateQuarterView() {
             const imgElement = document.getElementById('game-image');
-            const isQuarterMode = document.getElementById('quarter-mode').checked;
+            const mode = document.getElementById('quarter-mode').value;
 
-            if (isQuarterMode) {
+            if (mode === 'single') {
                 // Randomly choose one of 4 quarters
                 const x = Math.random() < 0.5 ? 0 : 50;
                 const y = Math.random() < 0.5 ? 0 : 50;
-                
-		imgElement.style.top='50%'
                 imgElement.style.clipPath = `inset(${x}% ${y}% ${50-x}% ${50-y}%)`;
-	    } else {
+            } else if (mode === 'top') {
+                // Randomly choose one of the TWO top quarters
+                const y = Math.random() < 0.5 ? 0 : 50;
+                imgElement.style.clipPath = `inset(0% ${y}% 50% ${50-y}%)`;
+            } else if (mode === 'bottom') {
+                // Randomly choose one of the TWO bottom quarters
+                const y = Math.random() < 0.5 ? 0 : 50;
+                imgElement.style.clipPath = `inset(50% ${y}% 0% ${50-y}%)`;
+            } else {
                 imgElement.style.clipPath = null;
             }
         }
@@ -194,7 +236,7 @@
             const answerImage = document.getElementById('answer-image');
             answerImage.src= `boardgame_images/${currentGameState.game.img}`;
 
-            document.getElementById('next-btn').classList.remove('invisible');
+            document.getElementById('answer-controls').classList.add('visible');
             document.getElementById('answer-container').classList.remove('hidden');
         }
 
@@ -202,16 +244,63 @@
             document.getElementById('game-container').innerHTML = `
                 <div class="py-10 space-y-6">
                     <h2 class="text-3xl font-bold">Game Over!</h2>
+                    <p class="text-xl text-slate-300">Your Final Score: <span class="text-green-400 font-bold">${currentGameState.score} / ${games.length}</span></p>
                     <p class="text-slate-400">You're a board game expert!</p>
-                    <button onclick="location.reload()" class="w-full py-3 rounded-lg bg-blue-600 hover:bg-blue-500 font-bold transition-colors">Play Again</button>
+                    <div class="flex flex-col gap-3 w-full">
+                        ${wrongGames.length > 0 ? 
+                            `<button id="retry-wrong-btn" class="w-full py-3 rounded-lg bg-orange-600 hover:bg-orange-500 font-bold transition-colors">Retry Wrong Games (${wrongGames.length})</button>` : 
+                            ''
+                        }
+                        <button onclick="location.reload()" class="w-full py-3 rounded-lg bg-blue-600 hover:bg-blue-500 font-bold transition-colors">Restart All</button>
+                    </div>
                 </div>
             `;
+            
+            const retryBtn = document.getElementById('retry-wrong-btn');
+            if (retryBtn) {
+                retryBtn.addEventListener('click', startWrongGamesSession);
+            }
         }
 
-        document.getElementById('next-btn').addEventListener('click', () => {
+        function startWrongGamesSession() {
+            games = [...wrongGames];
+            wrongGames = [];
+            currentGameState.index = 0;
+            currentGameState.score = 0;
+            shuffleArray(games);
+            
+            // Reset the game container to original state
+            document.getElementById('game-container').innerHTML = `
+                <div class="flex justify-center gap-8 cursor-pointer" onclick="handleGameClick()">
+                    <div class="flex flex-col items-center gap-1">
+                        <span class="text-xs text-slate-500">Guess</span>
+                        <div class="image-container">
+                            <img id="game-image" src="" alt="Guess the game" class="game-img" >
+                        </div>
+                    </div>
+                    <div id="answer-container" class="hidden flex flex-col items-center gap-1 absolute left-[calc(50%+200px)]">
+                        <span class="text-xs text-slate-500">Answer</span>
+                        <div class="image-container">
+                            <img id="answer-image" src="" alt="Answer" class="game-img">
+                        </div>
+                    </div>
+                </div>
+            `;
+            loadGame();
+        }
+
+        function handleAnswer(isCorrect) {
+            if (isCorrect) {
+                currentGameState.score++;
+            } else {
+                wrongGames.push(currentGameState.game);
+            }
             currentGameState.index++;
             loadGame();
-        });
+        }
+
+        document.getElementById('right-btn').addEventListener('click', () => handleAnswer(true));
+        document.getElementById('wrong-btn').addEventListener('click', () => handleAnswer(false));
 
 	document.getElementById('blur-mode').addEventListener('change', () => {
 		event.target.blur();
@@ -225,19 +314,25 @@
             imgElement.src = `${folder}/${currentGameState.game.img}`;
         });
 	document.getElementById('quarter-mode').addEventListener('change', () => {
-		event.target.blur();
 		updateQuarterView();
 	});
 
         window.addEventListener('keydown', (e) => {
-            if ( ! (e.key === 'Enter' || e.key === ' ')) {
+            if (e.key === ' ') {
+                e.preventDefault(); // Prevent scrolling
+                if (!document.getElementById('answer-controls').classList.contains('visible')) {
+                    revealAnswer();
+                } else {
+                    handleAnswer(true);
+                }
                 return;
             }
-            if (document.getElementById('next-btn').classList.contains('invisible')) {
-                revealAnswer();
-	    } else {
-                currentGameState.index++;
-                loadGame();
+            if (e.key === 'Enter') {
+                if (!document.getElementById('answer-controls').classList.contains('visible')) {
+                    revealAnswer();
+                } else {
+                    handleAnswer(false);
+                }
             }
         });
 
