@@ -10,6 +10,8 @@
             position: relative;
             width: 350px;
             height: 350px;
+            max-width: 90vw;
+            max-height: 90vw;
             margin: 0 auto;
             overflow: hidden;
             border-radius: 1rem;
@@ -30,7 +32,24 @@
             gap: 1rem;
             justify-items: center;
             width: 620px;
+            max-width: 95vw;
             margin: 0 auto;
+        }
+        .timer-container {
+            width: 350px;
+            max-width: 90vw;
+            height: 10px;
+            background: #334155;
+            margin: 1rem auto;
+            border-radius: 5px;
+            overflow: hidden;
+            visibility: hidden;
+        }
+        #timer-bar {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(to right, #60a5fa, #a855f7);
+            transition: width 0.1s linear;
         }
         .answer-controls {
             display: flex;
@@ -90,6 +109,10 @@
 
         <p class="text-slate-400">Can you identify the board game ? </p>
 
+        <div id="timer-wrapper" class="timer-container">
+            <div id="timer-bar"></div>
+        </div>
+
         <div id="game-container">
 	    </div>
 
@@ -132,6 +155,9 @@
         let allGames = [];
         let games = [];
         let wrongGames = [];
+        let timerInterval = null;
+        let timerStartTime = null;
+        const TIME_LIMIT = 10000; // 10 seconds per game
         let currentGameState = {
             index: 0,
             game: null,
@@ -173,6 +199,9 @@
                 return;
             }
 
+            clearInterval(timerInterval);
+            document.getElementById('timer-wrapper').style.visibility = 'hidden';
+
             currentGameState.game = games[currentGameState.index];
             
             // Reset UI first
@@ -198,6 +227,27 @@
             updateAnswerState();
             updateQuarterView();
             updateBlurState();
+            startTimer();
+        }
+
+        function startTimer() {
+            const timerWrapper = document.getElementById('timer-wrapper');
+            const timerBar = document.getElementById('timer-bar');
+            timerWrapper.style.visibility = 'visible';
+            timerBar.style.width = '100%';
+
+            timerStartTime = Date.now();
+            timerInterval = setInterval(() => {
+                const elapsed = Date.now() - timerStartTime;
+                const remaining = Math.max(0, 100 - (elapsed / TIME_LIMIT * 100));
+                timerBar.style.width = remaining + '%';
+
+                if (remaining <= 0) {
+                    clearInterval(timerInterval);
+                    // Timer elapsed: stop the bar and hide it, but don't auto-submit as wrong
+                    timerWrapper.style.visibility = 'hidden';
+                }
+            }, 100);
         }
 
         function updateQuarterView() {
@@ -284,8 +334,12 @@
         }
 
         function revealAnswer() {
+            const elapsed = timerInterval ? ((Date.now() - timerStartTime) / 1000).toFixed(2) : 'N/A';
+            clearInterval(timerInterval);
+            document.getElementById('timer-wrapper').style.visibility = 'hidden';
+
             const display = document.getElementById('answer-display');
-            display.innerText = currentGameState.game.name;
+            display.innerText = `${currentGameState.game.name} (${elapsed}s)`;
             display.classList.remove('bg-slate-800', 'border-slate-700');
             display.classList.add('bg-blue-900', 'border-blue-500');
             
@@ -333,14 +387,14 @@
             
             // Reset the game container to original state
             document.getElementById('game-container').innerHTML = `
-                <div class="flex justify-center gap-8 cursor-pointer" onclick="handleGameClick()">
+                <div class="flex flex-col sm:flex-row justify-center items-center gap-4 sm:gap-8 cursor-pointer" onclick="handleGameClick()">
                     <div class="flex flex-col items-center gap-1">
                         <span class="text-xs text-slate-500">Guess</span>
                         <div class="image-container">
                             <img id="game-image" src="" alt="Guess the game" class="game-img" >
                         </div>
                     </div>
-                    <div id="answer-container" class="hidden flex flex-col items-center gap-1 absolute left-[calc(50%+200px)]">
+                    <div id="answer-container" class="hidden flex flex-col items-center gap-1 relative sm:absolute sm:left-[calc(50%+200px)]">
                         <span class="text-xs text-slate-500">Answer</span>
                         <div class="image-container">
                             <img id="answer-image" src="" alt="Answer" class="game-img">
@@ -352,6 +406,7 @@
         }
 
         function handleProposition(propositionElement) {
+            const elapsed = timerInterval ? ((Date.now() - timerStartTime) / 1000).toFixed(2) : 'N/A';
             const propositionElements = document.getElementById('propositions-area').querySelectorAll('.bg-green-600, .bg-red-600');
             if (propositionElements.length) {
                 handleAnswer(propositionElements[0].classList.contains('bg-green-600'));
@@ -363,10 +418,21 @@
             } else {
                 propositionElement.classList.add('bg-red-600');
             }
+            
+            // Update the display to show name and time taken
+            const display = document.getElementById('answer-display');
+            display.innerText = `${currentGameState.game.name} (${elapsed}s)`;
+            display.classList.remove('hidden');
+            display.classList.remove('bg-slate-800', 'border-slate-700');
+            display.classList.add('bg-blue-900', 'border-blue-500');
+
             revealAnswer()
         }
 
         function handleAnswer(isCorrect) {
+            clearInterval(timerInterval);
+            document.getElementById('timer-wrapper').style.visibility = 'hidden';
+
             if (isCorrect) {
                 currentGameState.score++;
             } else {
